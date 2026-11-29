@@ -44,6 +44,25 @@ class ChunkRecord:
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
+@dataclass(slots=True)
+class ScoredChunk:
+    chunk: ChunkRecord
+    score: float
+    rank: int
+    method: str
+    component_scores: dict[str, float] = field(default_factory=dict)
+    component_ranks: dict[str, int] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            'chunk': self.chunk.to_dict(),
+            'score': self.score,
+            'rank': self.rank,
+            'method': self.method,
+            'component_scores': dict(self.component_scores),
+            'component_ranks': dict(self.component_ranks),
+        }
+
 def normalize_text(text: str) -> str:
     '''Normalize layout while preserving Sinhala and Tamil Unicode marks.'''
     text = unicodedata.normalize('NFC', text.replace('\r\n', '\n').replace('\r', '\n'))
