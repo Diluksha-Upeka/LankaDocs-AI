@@ -1,0 +1,42 @@
+default_embedding_model: bge-m3
+default_reranker: bge-reranker-v2-m3
+
+embedding_models:
+  minilm:
+    model_name: sentence-transformers/all-MiniLM-L6-v2
+    purpose: English-oriented baseline
+    query_prefix: ""
+    passage_prefix: ""
+    normalize_embeddings: true
+    batch_size: 32
+
+  e5-base:
+    model_name: intfloat/multilingual-e5-base
+    purpose: "Multilingual retrieval (requires query: and passage: prefixes)"
+    query_prefix: "query: "
+    passage_prefix: "passage: "
+    normalize_embeddings: true
+    batch_size: 32
+
+  bge-m3:
+    model_name: BAAI/bge-m3
+    purpose: Primary multilingual dense retrieval model
+    query_prefix: ""
+    passage_prefix: ""
+    normalize_embeddings: true
+    batch_size: 16
+
+  paraphrase-minilm:
+    model_name: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+    purpose: Lightweight multilingual alternative
+    query_prefix: ""
+    passage_prefix: ""
+    normalize_embeddings: true
+    batch_size: 32
+
+rerankers:
+  bge-reranker-v2-m3:
+    model_name: BAAI/bge-reranker-v2-m3
+    purpose: Multilingual cross-encoder reranker
+    max_length: 512
+    batch_size: 16

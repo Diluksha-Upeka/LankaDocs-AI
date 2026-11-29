@@ -1,0 +1,19 @@
+index_dir: data/indexes
+chunks_path: data/processed/chunks.jsonl
+vector_backend: local # local | qdrant
+
+retrieval:
+  mode: hybrid # bm25 | dense | hybrid
+  top_k: 5
+  candidate_pool: 20
+  rrf_k: 60
+  bm25_weight: 1.0
+  dense_weight: 1.0
+  use_reranker: false
+  rerank_top_k: 5
+
+confidence:
+  min_top_score: 0.01
+  min_score_gap: 0.0
+  min_supporting_chunks: 1
+  min_distinct_pages: 1
