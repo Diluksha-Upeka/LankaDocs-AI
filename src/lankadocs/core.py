@@ -67,3 +67,37 @@ def detect_language(text: str) -> str:
         return 'mixed'
     return ordered[0]
 
+def looks_usable(text: str, minimum_characters: int = 40) -> bool:
+    visible = [char for char in text if not char.isspace()]
+    if len(visible) < minimum_characters:
+        return False
+    meaningful = sum(char.isalnum() or char in '.,:;!?()[]-/' for char in visible)
+    return meaningful / len(visible) >= 0.55
+
+def chunk_page(page: PageRecord, target: int = 2200, overlap: int = 300,
+               minimum: int = 80) -> list[ChunkRecord]:
+    if target <= overlap:
+        raise ValueError('target must exceed overlap')
+    text = page.text.strip()
+    if not text:
+        return []
+    chunks = []
+    start = 0
+    while start < len(text):
+        end = min(start + target, len(text))
+        if end < len(text):
+            boundary = max(text.rfind('\n\n', start, end), text.rfind('. ', start, end),
+                           text.rfind(' ', start, end))
+            if boundary >= start + minimum:
+                end = boundary + 1
+        value = text[start:end].strip()
+        if value and (len(value) >= minimum or not chunks):
+            identity = f'{page.document_id}:{page.page_number}:{start}:{end}'
+            chunks.append(ChunkRecord(
+                hashlib.sha1(identity.encode()).hexdigest()[:16], page.document_id,
+                page.page_number, value, page.language, page.extraction_method,
+                page.source_file, start, end))
+        if end >= len(text):
+            break
+        start = max(end - overlap, start + 1)
+    return chunks
