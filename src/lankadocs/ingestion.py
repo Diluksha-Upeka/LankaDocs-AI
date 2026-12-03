@@ -34,6 +34,11 @@ def load_manifest(path: Path) -> dict[str, dict[str, str]]:
         document_id = (row.get('document_id') or '').strip()
         if not name or not document_id:
             raise ValueError(f'Manifest row {number} requires document_id and file_name')
+        if '/' in name or '\\' in name or Path(name).name != name:
+            raise ValueError(f'Manifest row {number} file_name must be a filename without directories: {name}')
+        sha = (row.get('sha256') or '').strip().lower()
+        if sha and (len(sha) != 64 or any(c not in '0123456789abcdef' for c in sha)):
+            raise ValueError(f'Manifest row {number} has invalid sha256 digest')
         if name in result or document_id in ids:
             raise ValueError(f'Duplicate manifest identity on row {number}')
         result[name] = row
