@@ -8,13 +8,24 @@ version='0.1.0'
 description='Multilingual Sri Lankan document ingestion'
 readme='README.md'
 requires-python='>=3.11'
-dependencies=['PyMuPDF>=1.24,<2','Pillow>=10,<12','pytesseract>=0.3.13,<0.4']
+dependencies=[
+    'PyMuPDF>=1.24,<2',
+    'Pillow>=10,<12',
+    'pytesseract>=0.3.13,<0.4',
+    'PyYAML>=6,<7',
+    'numpy>=1.26,<3',
+    'rank-bm25>=0.2.2,<0.3',
+    'sentence-transformers>=3,<6',
+    'qdrant-client>=1.10,<2',
+]
 
 [project.optional-dependencies]
 dev=['pytest>=8,<9']
 
 [project.scripts]
 lankadocs-ingest='lankadocs.cli:main'
+lankadocs-index='lankadocs.cli_retrieval:index_main'
+lankadocs-search='lankadocs.cli_retrieval:search_main'
 
 [tool.hatch.build.targets.wheel]
 packages=['src/lankadocs']
