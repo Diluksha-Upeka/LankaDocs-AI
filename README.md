@@ -1,24 +1,40 @@
 # LankaDocs AI
 
-Multilingual Sri Lankan document ingestion pipeline (Milestone 1) supporting Sinhala (`si`), Tamil (`ta`), and English (`en`) PDFs with manifest validation, native text extraction, Tesseract OCR fallback, Unicode-safe normalization/language detection, and page-aware chunking.
+Multilingual Sri Lankan document intelligence pipeline supporting Sinhala (`si`), Tamil (`ta`), and English (`en`) PDFs:
+
+- **Milestone 1**: Manifest validation, PyMuPDF native text extraction, Tesseract OCR fallback, Unicode-safe normalization/language detection, and page-aware chunking.
+- **Milestone 2**: Multilingual BM25 sparse indexing, configurable dense embedding indexes (`all-MiniLM-L6-v2`, `intfloat/multilingual-e5-base`, `BAAI/bge-m3`, `paraphrase-multilingual-MiniLM-L12-v2`) with local NumPy or Qdrant storage, Reciprocal Rank Fusion (RRF) hybrid retrieval, cross-encoder/lexical reranking, and evidence confidence assessment.
 
 ## Project Structure
 
 ```text
 lankadocs-ai/
 ├── configs/
-│   └── ingestion.toml          # Default ingestion paths, OCR, and chunking settings
+│   ├── ingestion.toml          # Default ingestion paths, OCR, and chunking settings
+│   ├── models.yaml             # Embedding & reranker model definitions
+│   └── retrieval.yaml          # Hybrid RRF, reranking, and confidence thresholds
 ├── data/
 │   ├── manifests/
 │   │   └── documents.csv       # Document registry & SHA-256 checksums
 │   ├── processed/              # Generated pages.jsonl and chunks.jsonl
+│   ├── indexes/                # Generated BM25 and dense/Qdrant indexes (gitignored)
 │   └── raw/                    # Input PDF files (gitignored except .gitkeep)
+├── scripts/
+│   └── build_index.py          # Build BM25 and dense indexes from chunks.jsonl
 ├── src/lankadocs/
 │   ├── __init__.py
 │   ├── __main__.py
 │   ├── cli.py                  # lankadocs-ingest CLI entrypoint
+│   ├── cli_retrieval.py        # lankadocs-index and lankadocs-search CLI entrypoints
 │   ├── core.py                 # Normalization, language detection, usability, chunking
-│   └── ingestion.py            # Manifest loading, PyMuPDF extraction, OCR fallback, JSONL output
+│   ├── ingestion.py            # Manifest loading, PyMuPDF extraction, OCR fallback, JSONL output
+│   ├── indexing/
+│   │   ├── sparse.py           # Unicode-safe tokenization and BM25Okapi index
+│   │   └── dense.py            # SentenceTransformers + local/Qdrant dense vector index
+│   └── retrieval/
+│       ├── hybrid.py           # RRF fusion and HybridRetriever
+│       ├── reranker.py         # CrossEncoder and lexical overlap rerankers
+│       └── confidence.py       # Explicit evidence sufficiency policy
 ├── tests/                      # Pytest suite
 └── pyproject.toml
 ```
@@ -99,6 +115,24 @@ Outputs are written atomically as UTF-8 JSON Lines:
 
 - `pages.jsonl`: `document_id`, `page_number`, `text`, `extraction_method` (`native` | `ocr`), `language` (`si` | `ta` | `en` | `mixed` | `und`), `source_file`, `native_character_count`, `ocr_confidence`, `warnings`
 - `chunks.jsonl`: `chunk_id`, `document_id`, `page_number`, `text`, `language`, `extraction_method`, `source_file`, `start_character`, `end_character`
+
+## Indexing & Retrieval (Milestone 2)
+
+Embedding models and prefixes are configured in `configs/models.yaml` (including `query: ` and `passage: ` prefixes for `intfloat/multilingual-e5-base`), and hybrid fusion / confidence thresholds live in `configs/retrieval.yaml`.
+
+Build BM25 and dense indexes from `data/processed/chunks.jsonl`:
+
+```bash
+lankadocs-index --model e5-base --backend local --json
+# or via script:
+python scripts/build_index.py --model bge-m3 --backend qdrant
+```
+
+Query with BM25, dense, or hybrid RRF retrieval (optionally with reranking):
+
+```bash
+lankadocs-search "university admissions circular" --mode hybrid --model e5-base --rerank cross-encoder --json
+```
 
 ## Running Tests
 
