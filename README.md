@@ -58,3 +58,50 @@ Optional columns:
 - `publication_date`, `downloaded_at`, `notes`
 - `sha256` (if provided, validated as 64-character hex and checked against the PDF file)
 
+## CLI Usage
+
+Run with defaults (`data/raw`, `data/processed`, `data/manifests/documents.csv`):
+
+```bash
+lankadocs-ingest
+```
+
+Or use a configuration file and overrides:
+
+```bash
+lankadocs-ingest --config configs/ingestion.toml --no-ocr --json
+```
+
+Module invocation without installing console scripts:
+
+```bash
+PYTHONPATH=src python -m lankadocs --config configs/ingestion.toml
+```
+
+Available flags:
+
+- `--config PATH`: Load defaults from a TOML file (`configs/ingestion.toml`)
+- `--input-dir PATH`: Raw PDF directory
+- `--output-dir PATH`: Output directory for `pages.jsonl` and `chunks.jsonl`
+- `--manifest PATH`: CSV manifest path
+- `--ocr` / `--no-ocr`: Enable or disable OCR fallback
+- `--languages STR`: Tesseract language string (default `sin+tam+eng`)
+- `--dpi INT`: OCR rasterization DPI (default `300`)
+- `--minimum-native INT`: Minimum visible characters for native extraction (default `40`)
+- `--chunk-target INT`: Target chunk character length (default `2200`)
+- `--chunk-overlap INT`: Chunk overlap in characters (default `300`)
+- `--chunk-minimum INT`: Minimum chunk character length (default `80`)
+- `--json`: Print a JSON summary to stdout
+
+## Output Schemas
+
+Outputs are written atomically as UTF-8 JSON Lines:
+
+- `pages.jsonl`: `document_id`, `page_number`, `text`, `extraction_method` (`native` | `ocr`), `language` (`si` | `ta` | `en` | `mixed` | `und`), `source_file`, `native_character_count`, `ocr_confidence`, `warnings`
+- `chunks.jsonl`: `chunk_id`, `document_id`, `page_number`, `text`, `language`, `extraction_method`, `source_file`, `start_character`, `end_character`
+
+## Running Tests
+
+```bash
+pytest
+```
