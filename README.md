@@ -24,6 +24,9 @@ lankadocs-ai/
 ├── src/lankadocs/
 │   ├── __init__.py
 │   ├── __main__.py
+│   ├── api/
+│   │   ├── app.py              # FastAPI backend (/health, /configs, /search, page preview)
+│   │   └── service.py          # Citation enrichment & PDF page rendering
 │   ├── cli.py                  # lankadocs-ingest CLI entrypoint
 │   ├── cli_retrieval.py        # lankadocs-index and lankadocs-search CLI entrypoints
 │   ├── core.py                 # Normalization, language detection, usability, chunking
@@ -35,6 +38,8 @@ lankadocs-ai/
 │       ├── hybrid.py           # RRF fusion and HybridRetriever
 │       ├── reranker.py         # CrossEncoder and lexical overlap rerankers
 │       └── confidence.py       # Explicit evidence sufficiency policy
+├── app/
+│   └── streamlit_app.py        # Streamlit research prototype UI
 ├── tests/                      # Pytest suite
 └── pyproject.toml
 ```
@@ -132,6 +137,22 @@ Query with BM25, dense, or hybrid RRF retrieval (optionally with reranking):
 
 ```bash
 lankadocs-search "university admissions circular" --mode hybrid --model e5-base --rerank cross-encoder --json
+```
+
+## API & Prototype UI
+
+Launch the Streamlit research UI (works directly against local indexes, or via the FastAPI URL):
+
+```bash
+streamlit run app/streamlit_app.py
+```
+
+Or start the FastAPI service (`GET /health`, `GET /configs`, `POST /search`, `GET /documents/{document_id}/pages/{page_number}/preview`):
+
+```bash
+lankadocs-api
+# or:
+PYTHONPATH=src uvicorn lankadocs.api.app:app --reload
 ```
 
 ## Running Tests
