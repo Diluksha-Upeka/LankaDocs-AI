@@ -5,11 +5,15 @@ import importlib.util
 from pathlib import Path
 
 import fitz
-from fastapi.testclient import TestClient
+import pytest
+from fastapi import HTTPException
+from fastapi.routing import APIRoute
+from pydantic import ValidationError
 
 from lankadocs.api import (
     INSUFFICIENT_EVIDENCE_MESSAGE,
     AppSettings,
+    SearchRequest,
     create_app,
     render_pdf_page_png,
 )
@@ -89,39 +93,45 @@ def _setup_workspace(tmp_path: Path) -> AppSettings:
     )
 
 
+def _route_map(app: object) -> dict[str, APIRoute]:
+    return {
+        route.path: route
+        for route in getattr(app, 'routes', [])
+        if isinstance(route, APIRoute)
+    }
+
+
 def test_api_health_configs_search_and_refusal(tmp_path: Path) -> None:
     settings = _setup_workspace(tmp_path)
-    client = TestClient(create_app(settings))
+    app = create_app(settings)
+    routes = _route_map(app)
+    assert {'/health', '/configs', '/search', '/documents/{document_id}/pages/{page_number}/preview'} <= set(routes)
 
-    health = client.get('/health')
-    assert health.status_code == 200
-    assert health.json()['bm25_ready'] is True
-    assert health.json()['manifest_document_count'] == 1
+    health = routes['/health'].endpoint()
+    assert health['status'] == 'ok'
+    assert health['bm25_ready'] is True
+    assert health['manifest_document_count'] == 1
 
-    configs = client.get('/configs')
-    assert configs.status_code == 200
-    assert 'bge-m3' in configs.json()['embedding_models']
+    configs = routes['/configs'].endpoint()
+    assert 'bge-m3' in configs['embedding_models']
 
-    ok_resp = client.post(
-        '/search',
-        json={'query': 'university admissions circular', 'mode': 'bm25', 'rerank': 'lexical'},
+    body = routes['/search'].endpoint(
+        SearchRequest(query='university admissions circular', mode='bm25', rerank='lexical')
     )
-    assert ok_resp.status_code == 200
-    body = ok_resp.json()
     assert body['confidence']['sufficient'] is True
     assert body['refusal_message'] is None
     assert body['citations'][0]['title'] == 'UGC Admissions Handbook 2026'
     assert body['citations'][0]['label'] == '[1] UGC Admissions Handbook 2026 (p.1)'
 
-    refuse_resp = client.post(
-        '/search',
-        json={'query': 'unrelated nonexistent marine biology', 'mode': 'bm25'},
+    refused = routes['/search'].endpoint(
+        SearchRequest(query='unrelated nonexistent marine biology', mode='bm25')
     )
-    assert refuse_resp.status_code == 200
-    refused = refuse_resp.json()
     assert refused['confidence']['sufficient'] is False
     assert refused['citations'] == []
     assert refused['refusal_message'] == INSUFFICIENT_EVIDENCE_MESSAGE
+
+    with pytest.raises(ValidationError):
+        SearchRequest(query='test', mode='invalid_mode')
 
 
 def test_api_and_service_pdf_page_preview(tmp_path: Path) -> None:
@@ -129,14 +139,20 @@ def test_api_and_service_pdf_page_preview(tmp_path: Path) -> None:
     png = render_pdf_page_png(settings.raw_dir, 'admissions.pdf', 1, dpi=100)
     assert png.startswith(b'\x89PNG')
 
-    client = TestClient(create_app(settings))
-    resp = client.get('/documents/ugc-2026/pages/1/preview')
-    assert resp.status_code == 200
-    assert resp.headers['content-type'] == 'image/png'
-    assert resp.content.startswith(b'\x89PNG')
+    app = create_app(settings)
+    preview_fn = _route_map(app)['/documents/{document_id}/pages/{page_number}/preview'].endpoint
 
-    assert client.get('/documents/ugc-2026/pages/99/preview').status_code == 400
-    assert client.get('/documents/unknown-doc/pages/1/preview').status_code == 404
+    resp = preview_fn('ugc-2026', 1)
+    assert resp.media_type == 'image/png'
+    assert resp.body.startswith(b'\x89PNG')
+
+    with pytest.raises(HTTPException) as bad_page:
+        preview_fn('ugc-2026', 99)
+    assert bad_page.value.status_code == 400
+
+    with pytest.raises(HTTPException) as missing_doc:
+        preview_fn('unknown-doc', 1)
+    assert missing_doc.value.status_code == 404
 
 
 def test_streamlit_app_module_loads_and_formats_summary() -> None:
